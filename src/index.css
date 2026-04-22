@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+:root {
+  --neon-green: #00ff88;
+  --neon-blue: #00d4ff;
+  --neon-purple: #a855f7;
+  --neon-pink: #ff006e;
+  --dark-bg: #0a0a0f;
+  --card-bg: #12121a;
+  --card-border: #1e1e2e;
+}
+
+body {
+  margin: 0;
+  background: var(--dark-bg);
+  color: #e2e8f0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* Neon glow effects */
+.neon-green { color: var(--neon-green); text-shadow: 0 0 10px rgba(0, 255, 136, 0.5); }
+.neon-blue { color: var(--neon-blue); text-shadow: 0 0 10px rgba(0, 212, 255, 0.5); }
+.neon-purple { color: var(--neon-purple); text-shadow: 0 0 10px rgba(168, 85, 247, 0.5); }
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.card-glow {
+  box-shadow: 0 0 20px rgba(0, 255, 136, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}

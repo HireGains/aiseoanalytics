@@ -67,23 +67,61 @@ export interface AICrawlerBreakdown {
   percentage: number;
 }
 
+export interface AIReferralBreakdown {
+  name: string;
+  count: number;
+  percentage: number;
+}
+
 export interface TrafficSummary {
   totalRequests: number;
   humanRequests: number;
   aiRequests: number;
   botRequests: number;
+  aiReferralRequests: number;
   humanPct: number;
   aiPct: number;
   botPct: number;
+  aiReferralPct: number;
   dailyData: TrafficDataPoint[];
   aiCrawlers: AICrawlerBreakdown[];
+  aiReferrals: AIReferralBreakdown[];
   topPages: { path: string; count: number }[];
 }
+
+// AI search engine referrer patterns
+const AI_REFERRER_NAMES: Record<string, RegExp> = {
+  "ChatGPT": /chatgpt\.com|chat\.openai\.com/i,
+  "Perplexity": /perplexity\.ai/i,
+  "Google AI Overview": /google\.(com|co\.[a-z]{2})/i,
+  "Bing Copilot": /copilot\.microsoft\.com|bing\.com/i,
+  "Claude": /claude\.ai/i,
+  "Gemini": /gemini\.google\.com/i,
+  "Meta AI": /meta\.ai/i,
+  "You.com": /you\.com/i,
+  "Phind": /phind\.com/i,
+  "Kagi": /kagi\.com/i,
+  "Brave AI": /search\.brave\.com/i,
+};
+
+// Referrers that are definitely AI-driven (not traditional search)
+const PURE_AI_REFERRERS = /chatgpt\.com|chat\.openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|meta\.ai|you\.com|phind\.com|copilot\.microsoft\.com/i;
 
 function classifyUA(ua: string): TrafficType {
   if (AI_PATTERNS.some(p => p.test(ua))) return "ai";
   if (BOT_PATTERNS.some(p => p.test(ua))) return "bot";
   return "human";
+}
+
+function identifyAIReferrer(refHost: string): string | null {
+  for (const [name, pattern] of Object.entries(AI_REFERRER_NAMES)) {
+    if (pattern.test(refHost)) return name;
+  }
+  return null;
+}
+
+function isAIReferral(refHost: string): boolean {
+  return PURE_AI_REFERRERS.test(refHost);
 }
 
 function identifyAICrawler(ua: string): string | null {
@@ -107,6 +145,7 @@ async function fetchDay(token: string, zoneId: string, date: string) {
           dimensions {
             userAgent
             clientRequestPath
+            clientRefererHost
           }
         }
       }
@@ -137,8 +176,9 @@ export async function fetchTrafficData(
 ): Promise<TrafficSummary> {
   const dailyData: TrafficDataPoint[] = [];
   const aiCrawlerCounts: Record<string, number> = {};
+  const aiReferralCounts: Record<string, number> = {};
   const pageCounts: Record<string, number> = {};
-  let totalHuman = 0, totalAI = 0, totalBot = 0;
+  let totalHuman = 0, totalAI = 0, totalBot = 0, totalAIReferral = 0;
 
   // Fetch each day (Cloudflare free plan limits to 1 day per query)
   const today = new Date();
@@ -153,10 +193,22 @@ export async function fetchTrafficData(
       fetchDay(token, zoneId, dateStr).then(groups => {
         let human = 0, ai = 0, bot = 0;
 
+        let aiRef = 0;
+
         for (const g of groups) {
           const ua = g.dimensions?.userAgent || "";
           const path = g.dimensions?.clientRequestPath || "/";
+          const refHost = g.dimensions?.clientRefererHost || "";
           const type = classifyUA(ua);
+
+          // Check AI referral (human visitors arriving via AI search)
+          if (type === "human" && refHost && isAIReferral(refHost)) {
+            aiRef += g.count;
+            const refName = identifyAIReferrer(refHost);
+            if (refName) {
+              aiReferralCounts[refName] = (aiReferralCounts[refName] || 0) + g.count;
+            }
+          }
 
           if (type === "human") human += g.count;
           else if (type === "ai") {
@@ -177,6 +229,7 @@ export async function fetchTrafficData(
         totalHuman += human;
         totalAI += ai;
         totalBot += bot;
+        totalAIReferral += aiRef;
       })
     );
   }
@@ -192,6 +245,12 @@ export async function fetchTrafficData(
     .map(([name, count]) => ({ name, count, percentage: Math.round((count / totalAICrawler) * 100) }))
     .sort((a, b) => b.count - a.count);
 
+  // Build AI referral breakdown
+  const totalAIRef = Object.values(aiReferralCounts).reduce((s, c) => s + c, 0) || 1;
+  const aiReferrals = Object.entries(aiReferralCounts)
+    .map(([name, count]) => ({ name, count, percentage: Math.round((count / totalAIRef) * 100) }))
+    .sort((a, b) => b.count - a.count);
+
   // Top pages
   const topPages = Object.entries(pageCounts)
     .map(([path, count]) => ({ path, count }))
@@ -205,11 +264,14 @@ export async function fetchTrafficData(
     humanRequests: totalHuman,
     aiRequests: totalAI,
     botRequests: totalBot,
+    aiReferralRequests: totalAIReferral,
     humanPct: Math.round((totalHuman / total) * 100),
     aiPct: Math.round((totalAI / total) * 100),
     botPct: Math.round((totalBot / total) * 100),
+    aiReferralPct: totalHuman > 0 ? Math.round((totalAIReferral / totalHuman) * 100) : 0,
     dailyData,
     aiCrawlers,
+    aiReferrals,
     topPages,
   };
 }

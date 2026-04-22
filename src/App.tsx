@@ -3,7 +3,7 @@ import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, BarChart, Bar,
 } from "recharts";
-import { Globe, Bot, Cpu, TrendingUp, Eye, Shield } from "lucide-react";
+import { Globe, Bot, Cpu, TrendingUp, Eye, Shield, Search } from "lucide-react";
 import { fetchTrafficData, type TrafficSummary } from "./lib/api";
 
 // Config — in production, move these to env vars
@@ -131,9 +131,10 @@ export default function App() {
       </div>
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
         <StatCard icon={Globe} label="Total Requests" value={data.totalRequests.toLocaleString()} color={NEON_GREEN} />
         <StatCard icon={Eye} label="Human Visitors" value={data.humanRequests.toLocaleString()} sub={`${data.humanPct}% of traffic`} color={NEON_BLUE} />
+        <StatCard icon={Search} label="Via AI Search" value={data.aiReferralRequests.toLocaleString()} sub={`${data.aiReferralPct}% of human traffic`} color={NEON_YELLOW} />
         <StatCard icon={Cpu} label="AI Crawlers" value={data.aiRequests.toLocaleString()} sub={`${data.aiPct}% of traffic`} color={NEON_PURPLE} />
         <StatCard icon={Bot} label="Other Bots" value={data.botRequests.toLocaleString()} sub={`${data.botPct}% of traffic`} color={NEON_PINK} />
       </div>
@@ -170,8 +171,8 @@ export default function App() {
         </ResponsiveContainer>
       </div>
 
-      {/* Bottom Row: Pie + AI Crawlers + Top Pages */}
-      <div className="grid md:grid-cols-3 gap-4">
+      {/* Bottom Row */}
+      <div className="grid md:grid-cols-4 gap-4">
         {/* Traffic Composition */}
         <div className="card card-glow">
           <h3 className="text-sm font-semibold mb-4 opacity-60 uppercase tracking-wider">Traffic Composition</h3>
@@ -204,6 +205,37 @@ export default function App() {
               </div>
             ))}
           </div>
+        </div>
+
+        {/* AI Referral Sources */}
+        <div className="card card-glow">
+          <h3 className="text-sm font-semibold mb-4 opacity-60 uppercase tracking-wider">AI Search Sources</h3>
+          {data.aiReferrals.length === 0 ? (
+            <p className="text-sm opacity-40 text-center mt-8">No AI referrals detected in this period</p>
+          ) : (
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={data.aiReferrals.slice(0, 8)} layout="vertical" margin={{ left: 10, right: 10 }}>
+                <XAxis type="number" hide />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={100}
+                  tick={{ fill: "#999", fontSize: 11 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={{ background: "#1a1a2e", border: "1px solid #2a2a3e", borderRadius: 8 }}
+                  itemStyle={{ color: "#e2e8f0" }}
+                />
+                <Bar dataKey="count" radius={[0, 4, 4, 0]}>
+                  {data.aiReferrals.slice(0, 8).map((_, i) => (
+                    <Cell key={i} fill={[NEON_YELLOW, NEON_GREEN, NEON_BLUE, NEON_PURPLE, NEON_PINK][i % 5]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </div>
 
         {/* AI Crawler Breakdown */}
